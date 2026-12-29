@@ -29,7 +29,10 @@ closerFor[91] = 93; // [ -> ]
 closerFor[123] = 125; // { -> }
 
 const answers = [];
-const stack = [];
+// One flat typed stack sized to the whole input: the deepest possible nest
+// is the file itself, so no push/pop resizing ever happens mid-scan.
+const stack = new Uint8Array(data.length);
+let depth = 0;
 let balanced = true;
 let lineHasBytes = false;
 
@@ -37,8 +40,8 @@ for (let i = 0; i < data.length; i++) {
   const byte = data[i];
   if (byte === 10) {
     // LF: the line ends here.
-    answers.push(balanced && stack.length === 0 ? "true\n" : "false\n");
-    stack.length = 0;
+    answers.push(balanced && depth === 0 ? "true\n" : "false\n");
+    depth = 0;
     balanced = true;
     lineHasBytes = false;
     continue;
@@ -49,9 +52,9 @@ for (let i = 0; i < data.length; i++) {
   }
   const closer = closerFor[byte];
   if (closer !== 0) {
-    stack.push(closer);
+    stack[depth++] = closer;
   } else if (byte === 41 || byte === 93 || byte === 125) {
-    if (stack.pop() !== byte) {
+    if (depth === 0 || stack[--depth] !== byte) {
       balanced = false;
     }
   }
@@ -60,7 +63,7 @@ for (let i = 0; i < data.length; i++) {
 // The brief ends every line with an LF, the last one too; a trailing line
 // without one is still answered rather than dropped.
 if (lineHasBytes) {
-  answers.push(balanced && stack.length === 0 ? "true\n" : "false\n");
+  answers.push(balanced && depth === 0 ? "true\n" : "false\n");
 }
 
 writeFileSync(outputDir + "/" + name.replace(/\.in$/, ".out"), answers.join(""));
